@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Stock Checking</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<h2>UPLOAD DATA TRANSAKSI (EXCEL)</h2>
+<input type="file" id="fileInput" accept=".xlsx,.xls">
+
+<h2>SCAN BARANG</h2>
+<input type="text" id="scan" placeholder="Scan di sini..." autofocus>
+
+<br><br>
+<button onclick="exportPDF()">Export PDF</button>
+
+<h2>HASIL CEK</h2>
+<table border="1" id="tabel"></table>
+
+<script>
+let master = {};
+let scanData = {};
+
+// SUARA BEEP
+function beep() {
+  let audio = new Audio("https://www.soundjay.com/button/beep-07.wav");
+  audio.play();
+}
+
+// LOAD EXCEL
+document.getElementById('fileInput').addEventListener('change', function(e) {
+  let file = e.target.files[0];
+  let reader = new FileReader();
+
+  reader.onload = function(e) {
+    let data = new Uint8Array(e.target.result);
+    let workbook = XLSX.read(data, {type: 'array'});
+    let sheet = workbook.Sheets[workbook.SheetNames[0]];
+    let json = XLSX.utils.sheet_to_json(sheet);
+
+    master = {};
+
+    json.forEach(row => {
+      let kode = row.KODE;
+      let nama = row.NAMA;
+      let qty = row.QTY;
+
+      if (kode) {
+        master[kode] = {
+          nama: nama || "-",
+          qty: qty || 0
+        };
+      }
+    });
+
+    render();
+  };
+
+  reader.readAsArrayBuffer(file);
+});
+
+// SCAN
+document.getElementById("scan").addEventListener("keypress", function(e) {
+  if (e.key === "Enter") {
+    let kode = this.value.trim();
+    this.value = "";
+
+    if (!scanData[kode]) scanData[kode] = 0;
+    scanData[kode]++;
+
+    beep();
+    render();
+  }
+});
+
+// TAMBAH
+function tambah(kode) {
+  scanData[kode] = (scanData[kode] || 0) + 1;
+  render();
+}
+
+// KURANG
+function kurang(kode) {
+  if (scanData[kode] > 0) scanData[kode]--;
+  render();
+}
+
+// HAPUS
+function hapus(kode) {
+  delete scanData[kode];
+  render();
+}
+
+// SET MANUAL + ENTER
+function handleEnter(event, kode) {
+  if (event.key === "Enter") {
+    setQty(kode);
+  }
+}
+
+function setQty(kode) {
+  let inputEl = document.getElementById("input_" + kode);
+  let angka = parseInt(inputEl.value);
+
+  if (!isNaN(angka) && angka >= 0) {
+    scanData[kode] = angka;
+  }
+
+  inputEl.value = "";
+  render();
+}
+
+// RENDER
+function render() {
+  let tabel = document.getElementById("tabel");
+
+  tabel.innerHTML = `
+    <tr>
+      <th>KODE</th>
+      <th>NAMA</th>
+      <th>QTY INPUT</th>
+      <th>QTY SCAN</th>
+      <th>INPUT MANUAL</th>
+      <th>STATUS</th>
+      <th>AKSI</th>
+    </tr>
+  `;
+
+  let allKode = new Set([
+    ...Object.keys(master),
+    ...Object.keys(scanData)
+  ]);
+
+  allKode.forEach(kode => {
+    let nama = master[kode]?.nama || "(Tidak Ada)";
+    let inputQty = master[kode]?.qty || 0;
+    let scanQty = scanData[kode] || 0;
+
+    let status = "";
+    let warna = "";
+
+    if (scanQty == inputQty) {
+      status = "SESUAI";
+      warna = "lightgreen";
+    } else if (scanQty < inputQty) {
+      status = "KURANG";
+      warna = "lightcoral";
+    } else {
+      status = "LEBIH";
+      warna = "khaki";
+    }
+
+    tabel.innerHTML += `
+      <tr style="background:${warna}">
+        <td>${kode}</td>
+        <td>${nama}</td>
+        <td>${inputQty}</td>
+        <td>${scanQty}</td>
+        <td>
+          <input type="number" id="input_${kode}" style="width:60px"
+          onkeypress="handleEnter(event, '${kode}')">
+        </td>
+        <td>${status}</td>
+        <td>
+          <button onclick="tambah('${kode}')">+</button>
+          <button onclick="kurang('${kode}')">-</button>
+          <button onclick="hapus('${kode}')">Hapus</button>
+        </td>
+      </tr>
+    `;
+  });
+}
+
+// EXPORT PDF
+function exportPDF() {
+  window.print();
+}
+</script>
+
+</body>
+</html>
