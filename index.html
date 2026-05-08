@@ -21,6 +21,7 @@
 <script>
 let master = {};
 let scanData = {};
+let scanOrder = [];
 
 // SUARA BEEP
 function beep() {
@@ -42,7 +43,7 @@ document.getElementById('fileInput').addEventListener('change', function(e) {
     master = {};
 
     json.forEach(row => {
-      let kode = row.KODE;
+      let kode = String(row.KODE || "").trim();
       let nama = row.NAMA;
       let qty = row.QTY;
 
@@ -66,33 +67,50 @@ document.getElementById("scan").addEventListener("keypress", function(e) {
     let kode = this.value.trim();
     this.value = "";
 
+    if (!kode) return;
+
     if (!scanData[kode]) scanData[kode] = 0;
     scanData[kode]++;
 
+    scanOrder = scanOrder.filter(k => k !== kode);
+    scanOrder.unshift(kode);
+
     beep();
     render();
+    document.getElementById("scan").focus();
   }
 });
 
 // TAMBAH
 function tambah(kode) {
   scanData[kode] = (scanData[kode] || 0) + 1;
+
+  scanOrder = scanOrder.filter(k => k !== kode);
+  scanOrder.unshift(kode);
+
   render();
 }
 
 // KURANG
 function kurang(kode) {
-  if (scanData[kode] > 0) scanData[kode]--;
+  if (scanData[kode] > 0) {
+    scanData[kode]--;
+  }
+
+  scanOrder = scanOrder.filter(k => k !== kode);
+  scanOrder.unshift(kode);
+
   render();
 }
 
 // HAPUS
 function hapus(kode) {
   delete scanData[kode];
+  scanOrder = scanOrder.filter(k => k !== kode);
   render();
 }
 
-// SET MANUAL + ENTER
+// INPUT MANUAL
 function handleEnter(event, kode) {
   if (event.key === "Enter") {
     setQty(kode);
@@ -105,9 +123,11 @@ function setQty(kode) {
 
   if (!isNaN(angka) && angka >= 0) {
     scanData[kode] = angka;
+
+    scanOrder = scanOrder.filter(k => k !== kode);
+    scanOrder.unshift(kode);
   }
 
-  inputEl.value = "";
   render();
 }
 
@@ -127,12 +147,10 @@ function render() {
     </tr>
   `;
 
-  let allKode = new Set([
-    ...Object.keys(master),
-    ...Object.keys(scanData)
-  ]);
+  let masterOnly = Object.keys(master).filter(kode => !scanData[kode]);
+  let allKode = [...scanOrder, ...masterOnly];
 
-  allKode.forEach(kode => {
+  allKode.forEach((kode, index) => {
     let nama = master[kode]?.nama || "(Tidak Ada)";
     let inputQty = master[kode]?.qty || 0;
     let scanQty = scanData[kode] || 0;
@@ -140,7 +158,7 @@ function render() {
     let status = "";
     let warna = "";
 
-    if (scanQty == inputQty) {
+    if (scanQty === inputQty) {
       status = "SESUAI";
       warna = "lightgreen";
     } else if (scanQty < inputQty) {
@@ -149,6 +167,11 @@ function render() {
     } else {
       status = "LEBIH";
       warna = "khaki";
+    }
+
+    // BARANG TERAKHIR DISCAN = PALING ATAS = WARNA BIRU
+    if (index === 0 && scanOrder.length > 0) {
+      warna = "#8ec5ff";
     }
 
     tabel.innerHTML += `
@@ -170,6 +193,8 @@ function render() {
       </tr>
     `;
   });
+
+  document.getElementById("scan").focus();
 }
 
 // EXPORT PDF
