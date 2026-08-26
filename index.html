@@ -13,7 +13,7 @@
 <input type="text" id="scan" placeholder="Scan di sini..." autofocus>
 
 <br><br>
-<button onclick="exportPDF()">Export PDF</button>
+<button onclick="exportExcel()">Export Excel</button>
 
 <h2>HASIL CEK</h2>
 <table border="1" id="tabel"></table>
@@ -197,10 +197,76 @@ function render() {
   document.getElementById("scan").focus();
 }
 
-// EXPORT PDF
-function exportPDF() {
-  window.print();
+// EXPORT EXCEL
+function exportExcel() {
+  let data = [];
+
+  scanOrder.forEach(kode => {
+    let nama = master[kode]?.nama || "(Tidak Ada);
+      let inputQty = master[kode]?.qty || 0;
+    let scanQty = scanData[kode] || 0;
+
+   let status = "";
+
+  if (scanQty === inputQty) {
+    status = "SESUAI";
+  } else if (scanQty < inputQty) {
+    status = "KURANG";
+  } else {
+    status = "LEBIH";
+  }
+
+    data.push({
+      "KODE": kode,
+      "NAMA": nama,
+      "QTY INPUT": inputQty,
+      "QTY SCAN": scanQty,
+      "STATUS": status
+    });
+  });
+
+  // Tambahkan barang yang belum discan
+  Object.keys(master).forEach(kode => {
+    if (!scanData[kode]) {
+      let nama = master[kode]?.nama || "(Tidak Ada)";
+      let inputQty = master[kode]?.qty || 0;
+
+      data.push({
+        "KODE": kode,
+        "NAMA": nama,
+        "QTY INPUT": inputQty,
+        "QTY SCAN": 0,
+        "STATUS": inputQty === 0 ? "SESUAI" : "KURANG"
+      });
+    }
+  });
+
+  if (data.lenght === 0) {
+    alert("Belum ada data untuk diekspor.");
+    return;
+  }
+
+  // Buat worksheet
+  let worksheet = XLSX.utils.json_to_sheet(data);
+
+  // Atur lebar kolom
+  worksheet["!cols"] = [
+    {wch: 20 },
+    {wch: 40 },
+    {wch: 12 },
+    {wch: 12 },
+    {wch: 15 }
+    ];
+
+  // Buat workbook
+  let workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook,worksheet, "Hasil Cek");
+
+  //Download Excel
+  XLSX.writeFile(workbook, "Hasil_Cek_Barang.xlsx");
 }
+
+          
 </script>
 
 </body>
