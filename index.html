@@ -44,8 +44,8 @@ document.getElementById('fileInput').addEventListener('change', function(e) {
 
     json.forEach(row => {
       let kode = String(row.KODE || "").trim();
-      let nama = row.NAMA;
-      let qty = row.QTY;
+      let nama = row["NAMA BARANG"];
+      let qty = Number(row.QTY) || 0;
 
       if (kode) {
         master[kode] = {
