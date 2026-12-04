@@ -397,19 +397,70 @@ $("fileInput").addEventListener("change",e=>{
 
       const next = {};
 
+      // Deteksi otomatis format Excel lama atau Internal Transfer.
+      const headers = rows.length ? Object.keys(rows[0]) : [];
+      const formatInternalTransfer =
+        headers.includes("Stock Moves/Product") &&
+        headers.includes("Stock Moves/Quantity Done");
+
+      const formatLama =
+        headers.includes("KODE") &&
+        headers.includes("NAMA") &&
+        headers.includes("QTY");
+
+      if(!formatInternalTransfer && !formatLama){
+        alert(
+          "Format Excel tidak dikenali. Gunakan format lama (KODE, NAMA, QTY) " +
+          "atau Internal Transfer (Stock Moves/Product dan Stock Moves/Quantity Done)."
+        );
+        return;
+      }
+
       rows.forEach(row=>{
-        const kode = String(row.KODE ?? "").trim();
+        let kode = "";
+        let nama = "-";
+        let jumlah = 0;
+
+        if(formatInternalTransfer){
+          // Contoh Stock Moves/Product:
+          // [062A920CC1] CASE TRANSPARANT CLEAR ...
+          const produk = String(row["Stock Moves/Product"] ?? "").trim();
+          const deskripsi = String(row["Stock Moves/Description"] ?? "").trim();
+          const sumberNama = produk || deskripsi;
+          const cocok = sumberNama.match(/^\[([^\]]+)\]\s*(.*)$/);
+
+          if(cocok){
+            kode = String(cocok[1]).trim();
+            nama = String(cocok[2] || "").trim() || deskripsi || "-";
+          }else{
+            // Jika format SKU dalam tanda kurung siku tidak ditemukan,
+            // coba baca kode dan nama dari kolom Description.
+            const cocokDeskripsi = deskripsi.match(/^\[([^\]]+)\]\s*(.*)$/);
+            if(cocokDeskripsi){
+              kode = String(cocokDeskripsi[1]).trim();
+              nama = String(cocokDeskripsi[2] || "").trim() || "-";
+            }
+          }
+
+          // Quantity Done menjadi Qty Excel / jumlah target pengecekan.
+          jumlah = Number(row["Stock Moves/Quantity Done"]) || 0;
+        }else{
+          // Format lama tetap didukung tanpa mengubah alur sebelumnya.
+          kode = String(row.KODE ?? "").trim();
+          nama = row.NAMA || "-";
+          jumlah = Number(row.QTY) || 0;
+        }
 
         if(kode){
           next[kode] = {
-            nama:row.NAMA || "-",
-            qty:Number(row.QTY) || 0
+            nama:nama,
+            qty:jumlah
           };
         }
       });
 
       if(!Object.keys(next).length){
-        alert("Data tidak ditemukan. Pastikan Excel memiliki kolom KODE, NAMA, dan QTY.");
+        alert("Data tidak ditemukan. Pastikan SKU dan kolom jumlah tersedia pada Excel.");
         return;
       }
 
